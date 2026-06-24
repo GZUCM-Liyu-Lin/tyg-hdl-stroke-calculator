@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TyG/HDL-C Stroke Risk Calculator</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 0; background: #f6f7f9; color: #202124; }
+main { max-width: 980px; margin: 24px auto; background: white; border: 1px solid #d9dde3; padding: 24px; }
+h1 { font-size: 22px; margin: 0 0 8px; }
+.sub { color: #667085; font-size: 13px; margin-bottom: 18px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; }
+label { display: block; font-size: 12px; color: #344054; margin-bottom: 4px; }
+input, select { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #cbd5e1; font-family: Arial, sans-serif; }
+button { margin-top: 18px; padding: 10px 16px; border: 0; background: #c54a5a; color: white; font-weight: 700; cursor: pointer; }
+.result { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { border: 1px solid #d9dde3; padding: 16px; background: #fbfbfc; }
+.risk { font-size: 28px; font-weight: 700; color: #c54a5a; }
+.note { font-size: 12px; color: #667085; line-height: 1.5; margin-top: 18px; }
+@media (max-width: 760px) { .grid, .result { grid-template-columns: 1fr; } main { margin: 0; border: 0; } }
+</style>
+</head>
+<body>
+<main>
+<h1>TyG/HDL-C Stroke Risk Calculator</h1>
+<div class="sub">CHARLS-derived Cox model. Intended for manuscript demonstration and risk stratification research, not clinical diagnosis.</div>
+<div class="grid">
+<div><label>TyG/HDL-C</label><input id="TyG_HDL_C" type="number" step="0.1" value="7.24"></div>
+<div><label>Age, years</label><input id="age" type="number" step="1" value="58"></div>
+<div><label>Sex</label><select id="gender"><option value="0">Female</option><option value="1">Male</option></select></div>
+<div><label>Education category</label><select id="edu"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+<div><label>Residence</label><select id="rural"><option value="0">Urban</option><option value="1">Rural</option></select></div>
+<div><label>Married/partnered</label><select id="marry"><option value="0">No</option><option value="1" selected>Yes</option></select></div>
+<div><label>Current smoking</label><select id="smoken"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>Current drinking</label><select id="drinkl"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>Physical activity</label><select id="exercise"><option value="0">No</option><option value="1" selected>Yes</option></select></div>
+<div><label>Sleep, h/day</label><input id="sleep" type="number" step="0.1" value="7.0"></div>
+<div><label>BMI, kg/m2</label><input id="bmi_calc" type="number" step="0.1" value="23.2"></div>
+<div><label>SBP, mmHg</label><input id="systo" type="number" step="1" value="126"></div>
+<div><label>Hypertension</label><select id="hypertension"><option value="0">No</option><option value="1" selected>Yes</option></select></div>
+<div><label>Diabetes</label><select id="diabetes"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>Dyslipidemia</label><select id="dyslipidemia"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>Heart disease</label><select id="heart"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>Kidney disease</label><select id="kidney"><option value="0" selected>No</option><option value="1">Yes</option></select></div>
+<div><label>CESD-10 score</label><input id="cesd10" type="number" step="1" value="7"></div>
+</div>
+<button onclick="calculate()">Calculate risk</button>
+<div class="result">
+<div class="card"><div>Predicted 7-year stroke risk</div><div id="risk7" class="risk">-</div></div>
+<div class="card"><div>Predicted 9-year stroke risk</div><div id="risk9" class="risk">-</div></div>
+</div>
+<div class="note">Model N=3627, events=324, C-index=0.710, 7-year AUC=0.731. The calculator uses the same Cox model as the nomogram figure. It should be described as an exploratory visualization tool.</div>
+</main>
+<script>
+const model = {"model_label": "TyG/HDL-C stroke risk calculator", "n": 3627, "events": 324, "c_index": 0.7096197185958216, "auc_4y": 0.8167290108063175, "auc_7y": 0.7306397306397306, "auc_9y": null, "baseline_survival": {"7": 0.9356793933508982, "9": 0.9106349761799121}, "coefficients": {"TyG_HDL_C_z": 0.08911506116794786, "age": 0.018476770845016578, "sleep": -0.001503861873154466, "bmi_calc": 0.025421462664890274, "systo": 0.007193877131692689, "cesd10": 0.019313730568762698, "gender_1.0": 0.17322263648401423, "edu_2.0": 0.042432582483539844, "edu_3.0": -0.016233157547611145, "edu_4.0": 0.1755296336843965, "rural_1": 0.01650383355267551, "marry_1.0": -0.019069936680914317, "smoken_1.0": 0.014311994492245706, "drinkl_1.0": -0.07357802495408378, "exercise_1.0": -0.28914530699927954, "hypertension_1.0": 0.3232008647736613, "diabetes_1.0": 0.028668179058569665, "dyslipidemia_1.0": 0.43519809322623887, "heart_1.0": 0.21434909324243318, "kidney_1.0": 0.28157249359244824}, "norm_mean": {"TyG_HDL_C_z": -0.02751868241478039, "age": 59.10283981251723, "sleep": 6.382271850013786, "bmi_calc": 23.576338414756698, "systo": 129.54590570719603, "cesd10": 8.35456299972429, "gender_1.0": 0.4496829335539013, "edu_2.0": 0.21974083264405844, "edu_3.0": 0.20181968569065342, "edu_4.0": 0.09842845326716294, "rural_1": 0.6501240694789082, "marry_1.0": 0.8864074993107252, "smoken_1.0": 0.28921974083264407, "drinkl_1.0": 0.32726771436448854, "exercise_1.0": 0.9021229666390956, "hypertension_1.0": 0.4678797904604356, "diabetes_1.0": 0.13757926661152467, "dyslipidemia_1.0": 0.09925558312655088, "heart_1.0": 0.11855527984560242, "kidney_1.0": 0.05652054039150813}, "raw_defaults": {"TyG_HDL_C_z": -0.1883407779016901, "age": 58.0, "gender": 0.0, "edu": 2.0, "rural": 1.0, "marry": 1.0, "smoken": 0.0, "drinkl": 0.0, "exercise": 1.0, "sleep": 7.0, "bmi_calc": 23.21102765918104, "systo": 126.5, "hypertension": 0.0, "diabetes": 0.0, "dyslipidemia": 0.0, "heart": 0.0, "kidney": 0.0, "cesd10": 7.0}, "raw_ranges": {"TyG_HDL_C_z": [-1.355388627531437, 3.0104126086531475], "age": [45.0, 82.0], "gender": [0.0, 1.0], "edu": [1.0, 4.0], "rural": [0.0, 1.0], "marry": [0.0, 1.0], "smoken": [0.0, 1.0], "drinkl": [0.0, 1.0], "exercise": [0.0, 1.0], "sleep": [2.0, 10.0], "bmi_calc": [16.328080268313194, 33.21688020593131], "systo": [93.5, 192.5], "hypertension": [0.0, 1.0], "diabetes": [0.0, 1.0], "dyslipidemia": [0.0, 1.0], "heart": [0.0, 1.0], "kidney": [0.0, 1.0], "cesd10": [0.0, 26.0]}, "tyg_hdl_raw_mean": 7.241136007448168, "tyg_hdl_raw_sd": 2.8729273656730103, "columns": ["TyG_HDL_C_z", "age", "sleep", "bmi_calc", "systo", "cesd10", "gender_1.0", "edu_2.0", "edu_3.0", "edu_4.0", "rural_1", "marry_1.0", "smoken_1.0", "drinkl_1.0", "exercise_1.0", "hypertension_1.0", "diabetes_1.0", "dyslipidemia_1.0", "heart_1.0", "kidney_1.0"]};
+function val(id) { return parseFloat(document.getElementById(id).value); }
+function buildX() {
+  const raw = {
+    TyG_HDL_C_z: (val('TyG_HDL_C') - model.tyg_hdl_raw_mean) / model.tyg_hdl_raw_sd,
+    age: val('age'), sleep: val('sleep'), bmi_calc: val('bmi_calc'), systo: val('systo'), cesd10: val('cesd10')
+  };
+  const cats = {
+    gender: val('gender'), edu: val('edu'), rural: val('rural'), marry: val('marry'), smoken: val('smoken'), drinkl: val('drinkl'), exercise: val('exercise'),
+    hypertension: val('hypertension'), diabetes: val('diabetes'), dyslipidemia: val('dyslipidemia'), heart: val('heart'), kidney: val('kidney')
+  };
+  const x = {};
+  model.columns.forEach(c => x[c] = 0);
+  Object.keys(raw).forEach(k => { if (k in x) x[k] = raw[k]; });
+  ['gender','edu','rural','marry','smoken','drinkl','exercise','hypertension','diabetes','dyslipidemia','heart','kidney'].forEach(k => {
+    const name = k + '_' + cats[k].toFixed(1);
+    const name2 = k + '_' + cats[k].toString();
+    if (name in x) x[name] = 1;
+    if (name2 in x) x[name2] = 1;
+  });
+  return x;
+}
+function riskAt(x, year) {
+  let lp = 0;
+  model.columns.forEach(c => { lp += (x[c] - (model.norm_mean[c] || 0)) * (model.coefficients[c] || 0); });
+  const ph = Math.exp(lp);
+  return 1 - Math.pow(model.baseline_survival[year], ph);
+}
+function calculate() {
+  const x = buildX();
+  const r7 = riskAt(x, '7');
+  const r9 = riskAt(x, '9');
+  document.getElementById('risk7').innerText = (r7 * 100).toFixed(1) + '%';
+  document.getElementById('risk9').innerText = (r9 * 100).toFixed(1) + '%';
+}
+calculate();
+</script>
+</body>
+</html>
